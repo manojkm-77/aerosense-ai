@@ -1,0 +1,8 @@
+{
+  "name": "aerosense-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node server.mjs", "phone": "node server.mjs --lan", "demo": "node server.mjs --demo", "test": "node --test" }
+}

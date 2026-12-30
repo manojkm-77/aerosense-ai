@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AeroSense AI</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#live"><img src="icon.svg" alt="" width="30" height="30">AeroSense AI</a>
+  <nav aria-label="Main">
+    <a href="#live">Live</a><a href="#sessions">Sessions</a><a href="#method">How it decides</a><a href="#device">Device</a>
+  </nav>
+  <div class="tools">
+    <span class="link" id="link" role="status">Connecting</span>
+    <button class="quiet" id="sound" aria-pressed="false">Alarm sound off</button>
+    <button class="quiet" id="theme">Dark</button>
+  </div>
+</header>
+<div class="simulated" id="simulated" hidden>
+  <strong>Simulated data. No patient or board is connected.</strong>
+  <label>Scenario <select id="scenario"></select></label>
+</div>
+<div class="fall" id="fall" role="alert" hidden>
+  <strong>Fall detected</strong><span id="fallAgo"></span><button id="ack">Acknowledge</button>
+</div>
+
+<main>
+<section id="p-live">
+  <div class="status" id="status" data-level="none">
+    <div><h1 id="headline">Looking for the board</h1><p id="subline">This takes a few seconds.</p></div>
+    <div class="record">
+      <div class="recbtns"><button id="sendnow">Send report</button><button id="record" class="primary">Record a session</button></div>
+      <span id="recinfo" hidden></span>
+    </div>
+  </div>
+
+  <div class="recorder">
+    <div class="paper">
+      <div class="paperhead"><h2 id="lanetitle">Live signals</h2><span id="lanenote">10 seconds across</span><button class="quiet" id="example">Show example</button><button class="quiet" id="freeze">Freeze</button></div>
+      <div class="lanes">
+        <div class="lane"><div class="tag"><b><i style="--c:var(--ecg)"></i>ECG</b><span id="t-ecg">Waiting</span></div><canvas id="c-ecg" role="img" aria-label="Live ECG waveform"></canvas></div>
+        <div class="lane"><div class="tag"><b><i style="--c:var(--pulse)"></i>Pulse</b><span id="t-pulse">Waiting</span></div><canvas id="c-pulse" role="img" aria-label="Live pulse waveform"></canvas></div>
+        <div class="lane"><div class="tag"><b><i style="--c:var(--lung)"></i>Chest sound level</b><span id="t-lung">Waiting</span></div><canvas id="c-lung" role="img" aria-label="Live chest sound level"></canvas></div>
+      </div>
+    </div>
+    <div class="map">
+      <h2>Sensor contact</h2>
+      <svg viewBox="0 0 260 270" role="img" aria-label="Where each sensor goes on the chest">
+        <path class="body" d="M104 6v26c0 12-10 17-26 22-32 9-48 24-52 56l-8 92h34l6-52 4 110h136l4-110 6 52h34l-8-92c-4-32-20-47-52-56-16-5-26-10-26-22V6"/>
+        <g class="lungs" id="lungs"><path d="M120 92c-22 2-42 34-44 78-1 16 6 22 18 18l22-9c5-2 7-6 7-12V98z"/><path d="M140 92c22 2 42 34 44 78 1 16-6 22-18 18l-22-9c-5-2-7-6-7-12V98z"/></g>
+        <g class="node" data-s="ecg"><circle cx="82" cy="82" r="9"/><circle cx="178" cy="82" r="9"/><circle cx="178" cy="212" r="9"/></g>
+        <g class="node" data-s="lung"><rect x="121" y="118" width="18" height="18" rx="4"/></g>
+        <g class="node" data-s="pulse"><circle cx="35" cy="214" r="9"/></g>
+        <g class="node" data-s="fall"><path d="M130 196l11 11-11 11-11-11z"/></g>
+      </svg>
+      <ul id="contacts"></ul>
+    </div>
+  </div>
+
+  <div class="ai" id="ai">
+    <div class="aihead"><h2 id="aititle">Personal AI</h2><p id="aitext"></p><div class="aibtns"><button id="ailearn" class="primary">Learn this person's normal</button><button id="aiforget" class="quiet" hidden>Forget</button></div></div>
+    <div class="aibody"><progress id="aiprog" max="20" value="0" aria-label="Learning progress" hidden></progress><ul id="aireasons"></ul></div>
+  </div>
+
+  <div class="vitals">
+    <div><h3>Heart rate</h3><p class="val"><span id="v-hr">--</span><small>BPM</small></p><p id="n-hr"></p></div>
+    <div><h3>Breathing rate</h3><p class="val"><span id="v-br">--</span><small>per minute</small></p><p id="n-br"></p></div>
+    <div><h3>Lung sound</h3><p class="val word" id="v-lung">--</p><p id="n-lung"></p></div>
+    <div><h3>Falls since the board started</h3><p class="val"><span id="v-fall">--</span></p><p id="n-fall"></p></div>
+  </div>
+
+  <div class="split">
+    <div class="why">
+      <h2>Why this risk level</h2>
+      <p class="scoreline" id="scoreline"></p>
+      <div class="scale" aria-hidden="true"><i id="needle"></i></div>
+      <div class="scalekey" aria-hidden="true"><span>Normal</span><span>Moderate from 20</span><span>High from 50</span></div>
+      <table><thead><tr><th>Sign</th><th>Reading</th><th>Points</th></tr></thead><tbody id="factors"></tbody></table>
+    </div>
+    <div class="trends">
+      <h2>Last 15 minutes</h2>
+      <div id="tr-hr"></div><div id="tr-br"></div>
+    </div>
+  </div>
+
+  <div class="log"><h2>Events</h2><ul id="events"></ul></div>
+</section>
+
+<section id="p-sessions" hidden>
+  <h1>Recorded sessions</h1>
+  <p class="lead">Recordings are saved on this computer only.</p>
+  <div id="sessionlist"></div>
+</section>
+<section id="p-report" hidden></section>
+
+<section id="p-method" hidden>
+  <h1>How AeroSense decides</h1>
+  <p class="lead">The risk level comes from rules you can check by hand, plus a small AI model that learns each wearer. The points for each sign are added together.</p>
+  <h2>From sensor to alert</h2>
+  <ol class="flow">
+    <li><b>Sense</b><span>The ESP32 board reads ECG, pulse, chest sound and movement, then labels the lung sound.</span></li>
+    <li><b>Check quality</b><span>The ECG is rejected when mains hum exceeds 60% of its energy, or when no heartbeat spikes stand out.</span></li>
+    <li><b>Combine</b><span>ECG and pulse heart rates are averaged when they are within 10 BPM. If they disagree, ECG is used and the screen says so.</span></li>
+    <li><b>Score</b><span>Each usable sign and the personal AI add points. Signs without a usable reading add nothing and are marked as on standby.</span></li>
+    <li><b>Alert</b><span>The board emails its saved contact after a fall. This app shows the alert and can sound an alarm.</span></li>
+  </ol>
+  <h2>Points for each sign</h2>
+  <div class="scroll"><table class="rules">
+    <thead><tr><th>Sign</th><th>0 points</th><th>8 points</th><th>15 points</th><th>25 points</th></tr></thead>
+    <tbody>
+      <tr><th>Heart rate (BPM)</th><td>51 to 90</td><td>41 to 50, 91 to 110</td><td>111 to 130</td><td>40 or less, 131 or more</td></tr>
+      <tr><th>Breathing (per minute)</th><td>12 to 20</td><td>9 to 11</td><td>21 to 24</td><td>8 or less, 25 or more</td></tr>
+    </tbody></table></div>
+  <p>A wheeze adds 25 points, a crackle adds 30, a fall adds 60 and an unusual result from the personal AI adds 15. A wheeze or crackle must last 6 seconds with a measured breathing rate before it counts. A total of 20 is moderate risk and 50 is high risk.</p>
+  <p>The heart and breathing ranges follow the NEWS2 early warning score used in hospitals. The point values and the 20 and 50 limits were chosen for this project and have not been clinically tested. NEWS2 also needs oxygen level, blood pressure, temperature and alertness, which this board does not report.</p>
+  <h2>The personal AI</h2>
+  <p>This is a machine learning model that trains on this computer, without internet. It is an unsupervised anomaly detector: a multivariate Gaussian model of heart rate, breathing rate and chest sound level.</p>
+  <p>Until someone is learned, it compares readings with typical resting adult values set by hand (heart rate 72 ± 12, breathing 16 ± 2.5) and adds no points. It then trains on 15 readings from the wearer at rest and checks itself on the next 5, which it did not train on. After that it measures how far each reading is from that person's normal, using the Mahalanobis distance. A reading outside the expected 99% range for three readings in a row is flagged, with the sign that caused it.</p>
+  <p>Learn only while the wearer is well and resting. If the board labels their breathing as wheeze during learning, the app treats that label as normal for them. It cannot diagnose a disease, and it does not replace a lung sound classifier trained on labelled recordings.</p>
+  <h2>What the board does not report</h2>
+  <p>Its data feed has no blood oxygen (SpO₂) and no confidence score for the lung sound label, so neither appears in this app.</p>
+</section>
+
+<section id="p-device" hidden>
+  <h1>Device</h1>
+  <dl id="devinfo"></dl>
+  <h2>Sensor check</h2>
+  <p>Raw numbers straight from the board. Touch a sensor and watch its swing change.</p>
+  <dl id="rawinfo"></dl>
+  <p id="rawhint"></p>
+  <h2>Email reports</h2>
+  <p id="mailstate"></p>
+  <button id="mailoff" class="quiet" hidden>Turn off</button>
+  <form id="mailform" autocomplete="off" hidden>
+    <label>Google app password, once only <input name="password" type="password" required autocomplete="new-password"></label>
+    <button class="primary">Turn on</button>
+  </form>
+  <h2>Board address</h2>
+  <p>The app finds the board by itself. Enter an address only if it cannot.</p>
+  <form id="addr"><label>Address <input name="address" inputmode="decimal" placeholder="10.171.212.134" autocomplete="off"></label><button>Connect</button></form>
+  <h2>If the board is not found</h2>
+  <ol><li>Turn on the phone hotspot. Its name must be exactly Admin, with a capital A.</li><li>Connect this computer to the same hotspot.</li><li>Unplug the board and plug it back in.</li><li>Close any other tab showing the board's own page. It can serve only one screen at a time.</li></ol>
+  <h2>Open on a phone</h2>
+  <div id="phone"></div>
+</section>
+</main>
+<footer>AeroSense AI is a student prototype, not a medical device. Do not use it for diagnosis. In an emergency, call your local emergency number.</footer>
+
+<dialog id="recdlg"><form method="dialog">
+  <h2>Record a session</h2>
+  <label>Name <input name="name" maxlength="60" required autocomplete="off" placeholder="Test 1, sitting"></label>
+  <label>Notes, optional <textarea name="note" maxlength="300" rows="3"></textarea></label>
+  <div class="actions"><button type="button" class="quiet" data-close>Cancel</button><button class="primary" value="ok">Start recording</button></div>
+</form></dialog>
+<dialog id="maildlg"><form id="maildlgform" autocomplete="off">
+  <h2>Turn on email once</h2>
+  <p>Reports go only to <b id="mailaddr"></b>. Google needs a 16-letter app password, not your Gmail password.</p>
+  <p><a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Create an app password</a></p>
+  <label>App password <input name="password" type="password" required autocomplete="new-password"></label>
+  <p class="err" id="mailerr" role="alert"></p>
+  <div class="actions"><button type="button" class="quiet" data-close>Cancel</button><button class="primary">Turn on and send</button></div>
+</form></dialog>
+<dialog id="deldlg"><form method="dialog">
+  <h2>Delete this session?</h2><p id="deltext"></p>
+  <div class="actions"><button type="button" class="quiet" data-close>Keep it</button><button class="danger" value="ok">Delete session</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
